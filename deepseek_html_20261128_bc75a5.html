@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#4f46e5">
+<title>Smart Cash — Касса</title>
+<style>
+  :root{
+    --bg:#f5f7fb; --surface:#ffffff; --surface-2:#f8fafc; --text:#1a1d29; --muted:#6b7280;
+    --border:#e5e7eb; --primary:#4f46e5; --primary-hover:#4338ca; --primary-soft:#eef2ff;
+    --danger:#dc2626; --success:#16a34a; --warning:#d97706;
+    --radius:16px; --shadow:0 4px 24px rgba(0,0,0,.06); --shadow-lg:0 10px 40px rgba(0,0,0,.15);
+  }
+  [data-theme="dark"]{
+    --bg:#0f172a; --surface:#1e293b; --surface-2:#0b1220; --text:#f1f5f9; --muted:#94a3b8;
+    --border:#334155; --primary:#6366f1; --primary-hover:#818cf8; --primary-soft:#1e1b4b;
+    --shadow:0 4px 24px rgba(0,0,0,.4); --shadow-lg:0 10px 40px rgba(0,0,0,.6);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;height:100%}
+  body{font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);font-size:15px;display:flex;flex-direction:column;height:100vh;overflow:hidden}
+  button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit;transition:.15s}
+  input,select{font-family:inherit;font-size:16px}
+  .hidden{display:none!important}
+
+  /* TOPBAR */
+  .topbar{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0}
+  .brand{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+  .brand .logo{width:36px;height:36px;border-radius:10px;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+  .brand h1{font-size:15px;margin:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .brand small{display:block;font-size:11px;color:var(--muted)}
+  .icon-btn{width:40px;height:40px;border-radius:12px;background:var(--surface-2);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+
+  /* CONTENT */
+  .app-body{flex:1;overflow-y:auto;padding:16px;padding-bottom:100px}
+  @media(min-width:900px){.app-body{padding-bottom:16px}}
+
+  /* TOOLBAR */
+  .toolbar{display:flex;gap:8px;margin-bottom:16px}
+  .toolbar input{flex:1;padding:12px 14px;border:1.5px solid var(--border);border-radius:12px;background:var(--surface);outline:none}
+  .toolbar input:focus{border-color:var(--primary)}
+  .toolbar .btn{padding:12px 16px;border-radius:12px;background:var(--primary);color:#fff;font-weight:600;white-space:nowrap;font-size:20px}
+
+  /* PRODUCTS */
+  .products-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+  @media(min-width:600px){.products-grid{grid-template-columns:repeat(3,1fr)}}
+  @media(min-width:900px){.products-grid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}}
+  
+  .product-card{background:var(--surface);border-radius:16px;padding:12px;border:1px solid var(--border);cursor:pointer;transition:.15s;position:relative;overflow:hidden;display:flex;flex-direction:column}
+  .product-card:hover{border-color:var(--primary);box-shadow:var(--shadow)}
+  .product-card:active{transform:scale(.97)}
+  .product-card .img{height:90px;background:var(--surface-2);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:32px;margin-bottom:8px;overflow:hidden;flex-shrink:0}
+  .product-card .img img{width:100%;height:100%;object-fit:cover}
+  .product-card h4{font-size:13px;margin:0 0 4px;font-weight:700;line-height:1.3}
+  .product-card .price{font-weight:800;color:var(--primary);font-size:15px;margin-top:auto}
+  .product-card .stock{font-size:11px;color:var(--muted);margin-top:2px}
+  .product-card .edit-btn{position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:8px;background:var(--surface);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:12px}
+
+  /* CART */
+  .cart-toggle{position:fixed;bottom:16px;right:16px;left:16px;padding:16px;border-radius:16px;background:var(--primary);color:#fff;font-weight:700;display:flex;justify-content:space-between;align-items:center;box-shadow:0 8px 30px rgba(79,70,229,.4);z-index:50;cursor:pointer}
+  .cart-toggle .badge{background:rgba(255,255,255,.25);padding:4px 10px;border-radius:20px;font-size:14px}
+
+  .cart-panel{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;display:none;align-items:flex-end}
+  .cart-panel.open{display:flex}
+  .cart-content{background:var(--surface);width:100%;max-height:90vh;border-radius:24px 24px 0 0;display:flex;flex-direction:column;animation:slideUp .3s cubic-bezier(.2,.9,.3,1.1)}
+  @keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+  .cart-header{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+  .cart-header h3{margin:0;font-size:18px}
+  .cart-list{flex:1;overflow-y:auto;padding:16px 20px}
+  .cart-item{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)}
+  .cart-item .info{flex:1}
+  .cart-item .name{font-size:15px;font-weight:600}
+  .cart-item .price{font-size:13px;color:var(--muted)}
+  .cart-item .qty{display:flex;align-items:center;gap:8px}
+  .cart-item .qty button{width:32px;height:32px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);font-weight:700;font-size:16px}
+  .cart-item .qty span{min-width:24px;text-align:center;font-weight:700}
+  .cart-footer{padding:16px 20px calc(20px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--border);background:var(--surface-2)}
+  .cart-total{display:flex;justify-content:space-between;font-size:22px;font-weight:800;margin-bottom:16px}
+  .btn-pay{width:100%;padding:16px;border-radius:14px;background:var(--success);color:#fff;font-weight:700;font-size:16px;box-shadow:0 8px 24px rgba(22,163,74,.3)}
+  .btn-pay:disabled{opacity:.5;cursor:not-allowed;box-shadow:none}
+
+  /* HISTORY */
+  .stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+  .stat-card{background:var(--surface);padding:16px;border-radius:16px;border:1px solid var(--border)}
+  .stat-card .label{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase}
+  .stat-card .value{font-size:20px;font-weight:800;margin-top:6px}
+  .history-item{background:var(--surface);padding:14px;border-radius:12px;border:1px solid var(--border);margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+  .history-item .meta small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+  .badge-paid{padding:4px 10px;border-radius:20px;font-size:11px;font-weight:700;background:rgba(22,163,74,.15);color:var(--success)}
+
+  /* BOTTOM NAV */
+  .bottom-nav{position:fixed;bottom:0;left:0;right:0;background:var(--surface);border-top:1px solid var(--border);display:flex;padding:8px 0 calc(8px + env(safe-area-inset-bottom,0px));z-index:40}
+  @media(min-width:900px){.bottom-nav{display:none}}
+  .nav-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--muted);font-weight:600;padding:6px 0}
+  .nav-btn .ico{font-size:20px}
+  .nav-btn.active{color:var(--primary)}
+
+  /* MODAL */
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:1000;padding:16px}
+  .modal{background:var(--surface);border-radius:20px;padding:24px;width:100%;max-width:440px;max-height:90vh;overflow-y:auto;position:relative;animation:pop .3s cubic-bezier(.2,.9,.3,1.1)}
+  @keyframes pop{from{transform:scale(.95);opacity:0}to{transform:scale(1);opacity:1}}
+  .modal-close{position:absolute;top:16px;right:16px;width:32px;height:32px;background:var(--surface-2);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;color:var(--muted)}
+  .modal h2{margin:0 0 20px;font-size:20px;text-align:center}
+  .field{margin-bottom:14px}
+  .field label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px}
+  .field input{width:100%;padding:12px;border:1.5px solid var(--border);border-radius:12px;background:var(--bg);outline:none;font-size:16px}
+  .btn-primary{width:100%;padding:14px;border-radius:12px;background:var(--primary);color:#fff;font-weight:700;font-size:16px}
+  
+  /* QR */
+  .qr-box{text-align:center;padding:16px 0}
+  .qr-img{width:220px;height:220px;background:#fff;border-radius:16px;padding:10px;margin:0 auto 16px;box-shadow:var(--shadow)}
+  .qr-img img{width:100%;height:100%;object-fit:contain}
+  .qr-amount{font-size:32px;font-weight:800;margin-bottom:8px}
+  .qr-status{font-size:14px;color:var(--muted);display:flex;align-items:center;justify-content:center;gap:8px}
+  .spinner{width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--primary);border-radius:50%;animation:spin 1s linear infinite}
+  @keyframes spin{100%{transform:rotate(360deg)}}
+
+  #toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:12px 24px;border-radius:12px;font-weight:600;z-index:2000;transition:.3s;opacity:0;pointer-events:none;font-size:14px;max-width:90%;text-align:center}
+  #toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <div class="logo">🏪</div>
+    <div><h1 id="shopName">Smart Cash</h1><small id="cashierName">Касса</small></div>
+  </div>
+  <button class="icon-btn" onclick="openSettings()">⚙️</button>
+  <button class="icon-btn" onclick="toggleTheme()">🌓</button>
+</div>
+
+<div class="app-body">
+  <div id="view-pos">
+    <div class="toolbar">
+      <input id="searchInput" placeholder="🔍 Поиск..." oninput="renderProducts()">
+      <button class="btn" onclick="openAddProduct()">+</button>
+    </div>
+    <div class="products-grid" id="productsGrid"></div>
+  </div>
+
+  <div id="view-history" class="hidden">
+    <div class="stats-grid">
+      <div class="stat-card"><div class="label">Выручка сегодня</div><div class="value" id="statsToday">0 ₽</div></div>
+      <div class="stat-card"><div class="label">Всего чеков</div><div class="value" id="statsCount">0</div></div>
+    </div>
+    <div id="historyList"></div>
+  </div>
+</div>
+
+<div class="cart-toggle" id="cartToggle" onclick="openCart()">
+  <span>🛒 Корзина</span>
+  <span class="badge" id="cartCount">0</span>
+</div>
+
+<div class="cart-panel" id="cartPanel" onclick="if(event.target===this)closeCart()">
+  <div class="cart-content">
+    <div class="cart-header">
+      <h3>Корзина</h3>
+      <button onclick="closeCart()" style="font-size:20px;color:var(--muted)">✕</button>
+    </div>
+    <div class="cart-list" id="cartList"></div>
+    <div class="cart-footer">
+      <div class="cart-total"><span>Итого:</span><span id="cartTotal">0 ₽</span></div>
+      <button class="btn-pay" id="payBtn" onclick="openPayment()" disabled>Оплатить</button>
+    </div>
+  </div>
+</div>
+
+<div class="bottom-nav">
+  <button class="nav-btn active" onclick="switchView('pos', this)"><span class="ico">🛒</span>Касса</button>
+  <button class="nav-btn" onclick="switchView('history', this)"><span class="ico">📊</span>История</button>
+</div>
+
+<div class="modal-bg hidden" id="modalBg" onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="modalBox"></div>
+</div>
+<div id="toast"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, get, set, remove, update, push, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+const firebaseConfig = { apiKey: "AIzaSyAyzXUbPvnS-4_9Zm8k7mQRQctKwqySUc4", authDomain: "bank-ed55d.firebaseapp.com", databaseURL: "https://bank-ed55d-default-rtdb.firebaseio.com", projectId: "bank-ed55d", storageBucket: "bank-ed55d.firebasestorage.app", messagingSenderId: "1014013360833", appId: "1:1014013360833:web:660b0ea7f1d304268ab240" };
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+const ROOT = "smartcash";
+
+// ТВОЯ ССЫЛКА НА ОПЛАТУ
+const PAYMENT_URL = "https://nikitaersrgjik-glitch.github.io/kassa312321/";
+
+let products = {}, cart = JSON.parse(localStorage.getItem("sc_cart")||"{}");
+let settings = { shopName: "Smart Cash", cashierName: "Касса", currency: "₽" };
+let allSales = {};
+
+const $ = id => document.getElementById(id);
+const fmt = n => Number(n||0).toLocaleString("ru-RU");
+const now = () => Date.now();
+const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
+
+function toast(msg) { const t=$("toast"); t.textContent=msg; t.classList.add("show"); setTimeout(()=>t.classList.remove("show"), 2500); }
+function closeModal() { $("modalBg").classList.add("hidden"); $("modalBox").innerHTML = ""; }
+function openModal(html) { $("modalBox").innerHTML = html; $("modalBg").classList.remove("hidden"); }
+function toggleTheme() { const c=document.documentElement.getAttribute("data-theme"); const n=c==="dark"?"light":"dark"; document.documentElement.setAttribute("data-theme",n); localStorage.setItem("sc_theme",n); }
+document.documentElement.setAttribute("data-theme", localStorage.getItem("sc_theme")||"light");
+
+function switchView(view, btn) {
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  $('view-pos').classList.toggle('hidden', view!=='pos');
+  $('view-history').classList.toggle('hidden', view!=='history');
+  $('cartToggle').style.display = view==='pos' ? 'flex' : 'none';
+  if(view==='history') renderHistory();
+}
+
+// --- СЛУШАТЕЛИ ---
+onValue(ref(db, ROOT+"/products"), s => { products = s.val()||{}; renderProducts(); });
+onValue(ref(db, ROOT+"/settings"), s => { if(s.exists()) settings={...settings,...s.val()}; $("shopName").textContent=settings.shopName; $("cashierName").textContent=settings.cashierName; renderCart(); });
+onValue(ref(db, ROOT+"/sales"), s => { allSales = s.val()||{}; if(!$('view-history').classList.contains('hidden')) renderHistory(); });
+
+function renderProducts() {
+  const q = ($("searchInput").value||"").toLowerCase();
+  const entries = Object.entries(products).filter(([id,p])=> !q || (p.name||"").toLowerCase().includes(q));
+  $("productsGrid").innerHTML = entries.map(([id,p])=>`
+    <div class="product-card" onclick="addToCart('${id}')">
+      <button class="edit-btn" onclick="event.stopPropagation();openEditProduct('${id}')">✏️</button>
+      <div class="img">${p.image?`<img src="${esc(p.image)}">`:"📦"}</div>
+      <h4>${esc(p.name)}</h4>
+      <div class="price">${fmt(p.price)} ${settings.currency}</div>
+      <div class="stock">Остаток: ${p.stock??0}</div>
+    </div>
+  `).join("") || '<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--muted)">Товаров нет</div>';
+}
+
+window.addToCart = id => {
+  const p = products[id]; if(!p) return;
+  if(cart[id] && cart[id].qty >= (p.stock??0)) return toast("Нет в наличии");
+  if(cart[id]) cart[id].qty++;
+  else cart[id] = { name: p.name, price: p.price, qty: 1 };
+  localStorage.setItem("sc_cart", JSON.stringify(cart));
+  renderCart();
+};
+
+function renderCart() {
+  const entries = Object.entries(cart);
+  $("cartCount").textContent = entries.reduce((s,[,i])=>s+i.qty,0);
+  if(!entries.length) {
+    $("cartList").innerHTML = '<div style="text-align:center;color:var(--muted);padding:40px 0">Корзина пуста</div>';
+    $("cartTotal").textContent = "0 " + settings.currency;
+    $("payBtn").disabled = true;
+    return;
+  }
+  let total = 0;
+  $("cartList").innerHTML = entries.map(([id,item])=>{
+    total += item.price * item.qty;
+    return `<div class="cart-item">
+      <div class="info"><div class="name">${esc(item.name)}</div><div class="price">${fmt(item.price)} ${settings.currency}</div></div>
+      <div class="qty"><button onclick="changeQty('${id}',-1)">−</button><span>${item.qty}</span><button onclick="changeQty('${id}',1)">+</button></div>
+    </div>`;
+  }).join("");
+  $("cartTotal").textContent = fmt(total) + " " + settings.currency;
+  $("payBtn").disabled = false;
+}
+
+window.changeQty = (id, delta) => {
+  if(!cart[id]) return;
+  cart[id].qty += delta;
+  if(cart[id].qty <= 0) delete cart[id];
+  localStorage.setItem("sc_cart", JSON.stringify(cart));
+  renderCart();
+};
+
+window.openCart = () => { $("cartPanel").classList.add("open"); };
+window.closeCart = () => { $("cartPanel").classList.remove("open"); };
+
+// --- ОПЛАТА ---
+window.openPayment = () => {
+  const total = Object.values(cart).reduce((s,i)=>s+i.price*i.qty,0);
+  if(!total) return;
+  closeCart();
+  openModal(`
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <h2>Оплата ${fmt(total)} ${settings.currency}</h2>
+    <div style="display:grid;gap:12px;margin-top:20px">
+      <button class="btn-primary" style="background:var(--success)" onclick="payCash(${total})">💵 Наличные</button>
+      <button class="btn-primary" onclick="payQR(${total})">📱 Оплата по QR-коду</button>
+    </div>
+  `);
+};
+
+window.payCash = (total) => {
+  openModal(`
+    <button class="modal-close" onclick="openPayment()">←</button>
+    <h2>${fmt(total)} ${settings.currency}</h2>
+    <div class="field"><label>Получено от покупателя</label><input id="cashIn" type="number" placeholder="0" oninput="calcChange(${total})"></div>
+    <div style="font-size:18px;font-weight:700;text-align:center;margin-bottom:20px">Сдача: <span id="changeOut" style="color:var(--success)">0</span> ${settings.currency}</div>
+    <button class="btn-primary" style="background:var(--success)" onclick="confirmSale('cash',${total})">Готово</button>
+  `);
+  setTimeout(()=>$("cashIn")?.focus(), 100);
+};
+window.calcChange = t => { $("changeOut").textContent = fmt(Math.max(0, (Number($("cashIn").value)||0) - t)); };
+
+// --- ОПЛАТА ПО QR ---
+window.payQR = async (total) => {
+  const qrId = "qr_" + now() + "_" + Math.random().toString(36).slice(2,8);
+  
+  await set(ref(db, ROOT + "/sessions/" + qrId), {
+    amount: total,
+    status: "pending",
+    createdAt: now(),
+    shopName: settings.shopName,
+    items: Object.entries(cart).map(([id,i])=>({id, name:i.name, price:i.price, qty:i.qty}))
+  });
+
+  const payUrl = `${PAYMENT_URL}?session=${qrId}`;
+  const qrImg = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(payUrl)}`;
+
+  openModal(`
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <h2>Сканируйте для оплаты</h2>
+    <div class="qr-box">
+      <div class="qr-img"><img src="${qrImg}"></div>
+      <div class="qr-amount">${fmt(total)} ${settings.currency}</div>
+      <div class="qr-status"><div class="spinner"></div>Ожидание оплаты...</div>
+    </div>
+  `);
+
+  const unsub = onValue(ref(db, ROOT + "/sessions/" + qrId + "/status"), snap => {
+    if(snap.val() === "paid") {
+      unsub();
+      closeModal();
+      confirmSale("qr", total, qrId);
+    }
+  });
+};
+
+async function confirmSale(method, total, qrId) {
+  const saleId = "sale_"+now();
+  const items = Object.entries(cart).map(([id,i])=>({id, name:i.name, price:i.price, qty:i.qty}));
+  await set(ref(db, ROOT+"/sales/"+saleId), { saleId, items, total, method, status:"paid", timestamp:now() });
+  for(const [pid, item] of Object.entries(cart)) {
+    await runTransaction(ref(db, ROOT+"/products/"+pid+"/stock"), s => Math.max(0, (s||0) - item.qty));
+  }
+  if(qrId) await remove(ref(db, ROOT + "/sessions/" + qrId));
+  
+  cart = {}; localStorage.setItem("sc_cart","{}"); renderCart(); closeModal(); toast("✅ Оплачено");
+}
+
+function renderHistory() {
+  const arr = Object.values(allSales).sort((a,b)=>b.timestamp-a.timestamp);
+  let todaySum = 0;
+  const nowDate = new Date().toDateString();
+  arr.forEach(s => { if(new Date(s.timestamp).toDateString() === nowDate) todaySum+=s.total; });
+  
+  $("statsToday").textContent = fmt(todaySum) + " " + settings.currency;
+  $("statsCount").textContent = arr.length;
+
+  $("historyList").innerHTML = arr.map(s => `
+    <div class="history-item">
+      <div class="meta">
+        <div style="font-weight:600;font-size:14px">${s.method === 'cash' ? '💵 Наличные' : '📱 QR-код'}</div>
+        <small>${new Date(s.timestamp).toLocaleString("ru-RU")} • ${s.items.reduce((sum,i)=>sum+i.qty,0)} шт.</small>
+      </div>
+      <div style="text-align:right">
+        <div style="font-weight:800">${fmt(s.total)} ${settings.currency}</div>
+        <span class="badge-paid">Оплачено</span>
+      </div>
+    </div>
+  `).join("") || '<div style="text-align:center;color:var(--muted);padding:40px 0">Продаж пока нет</div>';
+}
+
+// --- ТОВАРЫ ---
+window.openAddProduct = () => {
+  openModal(`
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <h2>Новый товар</h2>
+    <div class="field"><label>Название</label><input id="pName"></div>
+    <div class="field"><label>Цена</label><input id="pPrice" type="number"></div>
+    <div class="field"><label>Остаток</label><input id="pStock" type="number" value="10"></div>
+    <div class="field"><label>Картинка (URL)</label><input id="pImg"></div>
+    <button class="btn-primary" onclick="saveProduct()">Добавить</button>
+  `);
+};
+window.saveProduct = async () => {
+  if(!$("pName").value || !$("pPrice").value) return toast("Заполните поля");
+  await push(ref(db, ROOT+"/products"), { name: $("pName").value, price: Number($("pPrice").value), stock: Number($("pStock").value), image: $("pImg").value });
+  closeModal(); toast("Добавлено");
+};
+
+window.openEditProduct = id => {
+  const p = products[id];
+  openModal(`
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <h2>Изменить</h2>
+    <div class="field"><label>Название</label><input id="epName" value="${esc(p.name)}"></div>
+    <div class="field"><label>Цена</label><input id="epPrice" type="number" value="${p.price}"></div>
+    <div class="field"><label>Остаток</label><input id="epStock" type="number" value="${p.stock}"></div>
+    <button class="btn-primary" onclick="updateProduct('${id}')">Сохранить</button>
+    <button class="btn-primary" style="background:var(--danger);margin-top:8px" onclick="deleteProduct('${id}')">Удалить</button>
+  `);
+};
+window.updateProduct = async id => {
+  await update(ref(db, ROOT+"/products/"+id), { name: $("epName").value, price: Number($("epPrice").value), stock: Number($("epStock").value) });
+  closeModal(); toast("Обновлено");
+};
+window.deleteProduct = async id => {
+  if(confirm("Удалить товар?")) {
+    await remove(ref(db, ROOT+"/products/"+id));
+    closeModal(); toast("Удалён");
+  }
+};
+
+// --- НАСТРОЙКИ ---
+window.openSettings = () => {
+  openModal(`
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <h2>Настройки</h2>
+    <div class="field"><label>Название магазина</label><input id="setShop" value="${esc(settings.shopName)}"></div>
+    <button class="btn-primary" onclick="saveSettings()">Сохранить</button>
+  `);
+};
+window.saveSettings = async () => {
+  await update(ref(db, ROOT+"/settings"), { shopName: $("setShop").value });
+  closeModal(); toast("Сохранено");
+};
+
+renderCart();
+</script>
+</body>
+</html>
